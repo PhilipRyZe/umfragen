@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Umfrage - Philip Janßen</title>
+    <link rel="icon" href="https://pjanssen.cc/Logo_PJ.png" />
+    <link rel="stylesheet" type="text/css" href="https://pjanssen.cc/portfolio.css?v=3">
+    <style>
+        header { padding: 2.5rem 1rem 1.5rem; }
+        header a, footer a { color: var(--accent); font-weight: 600; text-decoration: none; }
+        header a:hover, footer a:hover { text-decoration: underline; }
+        footer { padding-bottom: 2rem; }
+        main { max-width: 46rem; margin: 0 auto; }
+
+        .u-hinweis { color: var(--ink-soft); font-size: 0.9rem; margin-top: 1rem; }
+        .u-fehler  { color: var(--heart); font-weight: 600; margin-top: 0.9rem; }
+
+        .u-optionen { display: grid; gap: 0.6rem; }
+        .u-option {
+            display: flex; align-items: center; gap: 0.75rem; width: 100%;
+            padding: 0.75rem 1rem; text-align: left; font: inherit; font-weight: 600;
+            color: var(--ink); background: var(--bg);
+            border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.3s ease;
+        }
+        .u-option:hover, .u-option:focus-visible { border-color: var(--accent); outline: none; }
+        .u-option[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+        .u-punkt { flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid var(--line); }
+        .u-option[aria-checked="true"] .u-punkt {
+            border-color: var(--accent);
+            background: radial-gradient(circle, var(--accent) 42%, transparent 48%);
+        }
+
+        .u-aktionen { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
+        .u-btn {
+            padding: 0.6rem 1.4rem; font: inherit; font-size: 0.9rem; font-weight: 700;
+            color: var(--accent-ink); background: var(--accent);
+            border: 1px solid var(--accent); border-radius: 999px; cursor: pointer;
+            text-decoration: none; transition: transform 0.15s ease, opacity 0.15s ease;
+        }
+        .u-btn:hover:not(:disabled), .u-btn:focus-visible { transform: translateY(-2px); }
+        .u-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .u-btn.zweit { color: var(--ink); background: transparent; border-color: var(--line); }
+
+        .u-ergebnis { display: grid; gap: 1rem; }
+        .u-kopf { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; }
+        .u-kopf span:last-child { color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .u-balken { height: 0.65rem; margin-top: 0.35rem; overflow: hidden; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
+        .u-fuellung { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width 0.5s ease; }
+        .u-zeile.meine .u-name::after { content: " · deine Stimme"; color: var(--accent); font-size: 0.8rem; font-weight: 700; }
+
+        .u-form label { display: block; margin: 1.1rem 0 0.35rem; font-weight: 600; }
+        .u-form input[type="text"], .u-form input[type="password"], .u-form select {
+            width: 100%; padding: 0.65rem 0.85rem; font: inherit; color: var(--ink);
+            background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+        }
+        .u-form input:focus, .u-form select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+        .u-optzeile { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
+        .u-check { display: flex !important; align-items: center; gap: 0.5rem; font-weight: 500 !important; }
+        .u-linkbox { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+        .u-linkbox input { flex: 1; min-width: 0; padding: 0.65rem 0.85rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Umfrage</h1>
+        <p><a href="https://pjanssen.cc/">← Zur Startseite</a></p>
+    </header>
+
+    <main id="inhalt"></main>
+
+    <footer><a href="https://pjanssen.cc/">← Zur Startseite</a></footer>
+
+    <script>
+    (() => {
+      // Adresse deines Umfrage-Workers, z. B. "https://umfragen.DEIN-NAME.workers.dev"
+      const API = "";
+
+      const wurzel = document.getElementById("inhalt");
+      const id = (new URLSearchParams(location.search).get("id") || "").trim();
+      const ID_OK = /^[A-Za-z0-9]{6,16}$/;
+
+      // Dark Mode wie auf der Startseite
+      try { if (localStorage.getItem("darkmode") === "true") document.body.classList.add("dark-mode"); } catch (e) {}
+
+      const el = (tag, klasse, text) => {
+        const e = document.createElement(tag);
+        if (klasse) e.className = klasse;
+        if (text !== undefined && text !== null) e.textContent = text;
+        return e;
+      };
+      const lesen = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+      const schreiben = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+      const zahl = (n) => Number(n).toLocaleString("de-DE");
+
+      async function api(pfad, optionen) {
+        const r = await fetch(API.replace(/\/$/, "") + pfad, optionen);
+        let daten = null;
+        try { daten = await r.json(); } catch (e) {}
+        if (!r.ok) {
+          const f = new Error((daten && daten.fehler) || "Fehler " + r.status);
+          f.status = r.status;
+          f.daten = daten;
+          throw f;
+        }
+        return daten;
+      }
+
+      function neueKarte(titel) {
+        wurzel.textContent = "";
+        const sec = el("section");
+        const h2 = el("h2", null, titel);
+        const body = el("div");
+        sec.append(h2, body);
+        wurzel.appendChild(sec);
+        return { h2, body };
+      }
+
+      // ---------------------------------------------------------------
+      // Ansicht 1: eine Umfrage anzeigen / abstimmen
+      // ---------------------------------------------------------------
+      async function umfrageAnzeigen() {
+        const karte = neueKarte("Umfrage wird geladen …");
+        const key = "umfrage-stimme-" + id;
+        let poll = null;
+        let auswahl = null;
+        let nurErgebnis = false;
+        let meine = null; // null = noch nicht abgestimmt, -1 = abgestimmt, aber Option unbekannt
+        const gespeichert = lesen(key);
+        if (gespeichert !== null && !isNaN(Number(gespeichert))) meine = Number(gespeichert);
+
+        const zeigeErgebnis = () => meine !== null || nurErgebnis || (poll && poll.beendet);
+
+        function endeText() {
+          if (!poll.endet) return "";
+          const d = new Date(poll.endet).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+          return poll.beendet ? "Beendet am " + d : "Endet am " + d;
+        }
+
+        function render(meldung, istFehler) {
+          karte.h2.textContent = poll.frage;
+          karte.body.textContent = "";
+
+          if (zeigeErgebnis()) {
+            const liste = el("div", "u-ergebnis");
+            poll.optionen.forEach((name, i) => {
+              const anteil = poll.gesamt ? (poll.stimmen[i] / poll.gesamt) * 100 : 0;
+              const zeile = el("div", "u-zeile" + (meine === i ? " meine" : ""));
+              const kopf = el("div", "u-kopf");
+              kopf.append(
+                el("span", "u-name", name),
+                el("span", null, Math.round(anteil) + " % · " + zahl(poll.stimmen[i]))
+              );
+              const balken = el("div", "u-balken");
+              const fuell = el("div", "u-fuellung");
+              balken.appendChild(fuell);
+              zeile.append(kopf, balken);
+              liste.appendChild(zeile);
+              requestAnimationFrame(() => { fuell.style.width = anteil + "%"; });
+            });
+            karte.body.appendChild(liste);
+          } else {
+            const gruppe = el("div", "u-optionen");
+            gruppe.setAttribute("role", "radiogroup");
+            const btn = el("button", "u-btn", "Abstimmen");
+            btn.type = "button";
+            btn.disabled = auswahl === null;
+            poll.optionen.forEach((name, i) => {
+              const o = el("button", "u-option");
+              o.type = "button";
+              o.setAttribute("role", "radio");
+              o.setAttribute("aria-checked", String(auswahl === i));
+              o.append(el("span", "u-punkt"), el("span", null, name));
+              o.addEventListener("click", () => {
+                auswahl = i;
+                gruppe.querySelectorAll(".u-option").forEach((x, j) => x.setAttribute("aria-checked", String(j === i)));
+                btn.disabled = false;
+              });
+              gruppe.appendChild(o);
+            });
+            const aktionen = el("div", "u-aktionen");
+            const ergebnisBtn = el("button", "u-btn zweit", "Nur Ergebnis ansehen");
+            ergebnisBtn.type = "button";
+            ergebnisBtn.addEventListener("click", () => { nurErgebnis = true; render(); });
+            btn.addEventListener("click", () => abstimmen(btn));
+            aktionen.append(btn, ergebnisBtn);
+            karte.body.append(gruppe, aktionen);
+          }
+
+          const info = [zahl(poll.gesamt) + (poll.gesamt === 1 ? " Stimme" : " Stimmen"), endeText()].filter(Boolean).join(" · ");
+          karte.body.appendChild(el("p", "u-hinweis", info));
+          if (meldung) karte.body.appendChild(el("p", istFehler ? "u-fehler" : "u-hinweis", meldung));
+        }
+
+        async function abstimmen(btn) {
+          btn.disabled = true;
+          try {
+            poll = await api("/api/polls/" + encodeURIComponent(id) + "/vote", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ option: auswahl }),
+            });
+            meine = auswahl;
+            schreiben(key, String(meine));
+            render("Danke für deine Stimme!");
+          } catch (e) {
+            if (e.status === 409 && e.daten && e.daten.optionen) {
+              poll = e.daten;
+              meine = -1;
+              schreiben(key, "-1");
+              render(e.message);
+            } else if (e.status === 410 && e.daten && e.daten.optionen) {
+              poll = e.daten;
+              render(e.message, true);
+            } else {
+              render(e.message, true);
+            }
+          }
+        }
+
+        async function laden() {
+          poll = await api("/api/polls/" + encodeURIComponent(id));
+        }
+
+        try {
+          await laden();
+        } catch (e) {
+          karte.h2.textContent = e.status === 404 ? "Umfrage nicht gefunden" : "Fehler";
+          karte.body.appendChild(el("p", null, e.status === 404
+            ? "Diese Umfrage gibt es nicht (mehr). Vielleicht ist sie abgelaufen und wurde gelöscht."
+            : "Die Umfrage konnte nicht geladen werden: " + e.message));
+          return;
+        }
+        render();
+
+        // Ergebnisse aktuell halten (nur wenn sie gerade sichtbar sind)
+        const aktualisieren = async () => {
+          if (document.hidden || !zeigeErgebnis()) return;
+          try { await laden(); render(); } catch (e) {}
+        };
+        setInterval(aktualisieren, 10000);
+        document.addEventListener("visibilitychange", aktualisieren);
+      }
+
+      // ---------------------------------------------------------------
+      // Ansicht 2: neue Umfrage erstellen (nur mit Admin-Token)
+      // ---------------------------------------------------------------
+      function erstellenAnzeigen() {
+        const karte = neueKarte("Neue Umfrage erstellen");
+        const form = el("div", "u-form");
+
+        const tokenFeld = el("input");
+        tokenFeld.type = "password";
+        tokenFeld.autocomplete = "off";
+        try { tokenFeld.value = sessionStorage.getItem("umfrage-token") || ""; } catch (e) {}
+
+        const frageFeld = el("input");
+        frageFeld.type = "text";
+        frageFeld.maxLength = 200;
+
+        const optBox = el("div");
+        const optFelder = [];
+        function optionHinzufuegen(wert) {
+          if (optFelder.length >= 8) return;
+          const zeile = el("div", "u-optzeile");
+          const f = el("input");
+          f.type = "text";
+          f.maxLength = 80;
+          f.placeholder = "Option " + (optFelder.length + 1);
+          if (wert) f.value = wert;
+          const weg = el("button", "u-btn zweit", "✕");
+          weg.type = "button";
+          weg.title = "Option entfernen";
+          weg.addEventListener("click", () => {
+            if (optFelder.length <= 2) return;
+            optFelder.splice(optFelder.indexOf(f), 1);
+            zeile.remove();
+            plusBtn.disabled = optFelder.length >= 8;
+          });
+          zeile.append(f, weg);
+          optBox.appendChild(zeile);
+          optFelder.push(f);
+          plusBtn.disabled = optFelder.length >= 8;
+        }
+        const plusBtn = el("button", "u-btn zweit", "+ Option");
+        plusBtn.type = "button";
+        plusBtn.addEventListener("click", () => optionHinzufuegen());
+
+        const dauer = el("select");
+        [["7", "7 Tage"], ["1", "1 Tag"], ["30", "30 Tage"], ["0", "Kein Ablauf"]].forEach(([v, t]) => {
+          const o = el("option", null, t);
+          o.value = v;
+          dauer.appendChild(o);
+        });
+
+        const ipBox = el("input");
+        ipBox.type = "checkbox";
+        ipBox.checked = true;
+        const ipLabel = el("label", "u-check");
+        ipLabel.append(ipBox, document.createTextNode("Zusätzlich pro Internetverbindung nur eine Stimme zulassen"));
+
+        const fehler = el("p", "u-fehler");
+        fehler.hidden = true;
+        const senden = el("button", "u-btn", "Umfrage erstellen");
+        senden.type = "button";
+
+        const mk = (text, feld) => { const l = el("label", null, text); return [l, feld]; };
+        form.append(
+          ...mk("Admin-Token", tokenFeld),
+          ...mk("Frage", frageFeld),
+          el("label", null, "Antwortmöglichkeiten (2 bis 8)"), optBox, plusBtn,
+          ...mk("Laufzeit", dauer),
+          ipLabel, fehler,
+          el("div", "u-aktionen")
+        );
+        form.lastChild.appendChild(senden);
+        karte.body.appendChild(form);
+        optionHinzufuegen();
+        optionHinzufuegen();
+
+        senden.addEventListener("click", async () => {
+          fehler.hidden = true;
+          senden.disabled = true;
+          try {
+            const erg = await api("/api/polls", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tokenFeld.value.trim() },
+              body: JSON.stringify({
+                frage: frageFeld.value,
+                optionen: optFelder.map((f) => f.value),
+                dauerTage: Number(dauer.value),
+                ipSchutz: ipBox.checked,
+              }),
+            });
+            try { sessionStorage.setItem("umfrage-token", tokenFeld.value.trim()); } catch (e) {}
+            erstelltAnzeigen(erg.id);
+          } catch (e) {
+            fehler.textContent = e.message;
+            fehler.hidden = false;
+            senden.disabled = false;
+          }
+        });
+      }
+
+      function erstelltAnzeigen(neueId) {
+        const karte = neueKarte("Umfrage erstellt");
+        const link = location.origin + location.pathname + "?id=" + neueId;
+        karte.body.appendChild(el("p", null, "Diesen Link kannst du teilen:"));
+        const box = el("div", "u-linkbox");
+        const feld = el("input");
+        feld.type = "text";
+        feld.readOnly = true;
+        feld.value = link;
+        const kopieren = el("button", "u-btn", "Kopieren");
+        kopieren.type = "button";
+        kopieren.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(link); }
+          catch (e) { feld.select(); document.execCommand("copy"); }
+          kopieren.textContent = "Kopiert ✓";
+        });
+        box.append(feld, kopieren);
+        const auf = el("a", "u-btn zweit", "Umfrage öffnen");
+        auf.href = link;
+        const aktionen = el("div", "u-aktionen");
+        aktionen.appendChild(auf);
+        karte.body.append(box, aktionen);
+      }
+
+      // ---------------------------------------------------------------
+      if (!API) {
+        const k = neueKarte("Noch nicht eingerichtet");
+        k.body.appendChild(el("p", null, "Trag in umfrage.html bei „const API“ die Adresse deines Umfrage-Workers ein."));
+      } else if (id && ID_OK.test(id)) {
+        umfrageAnzeigen();
+      } else if (id) {
+        const k = neueKarte("Umfrage nicht gefunden");
+        k.body.appendChild(el("p", null, "Der Link scheint nicht zu stimmen."));
+      } else {
+        erstellenAnzeigen();
+      }
+    })();
+    </script>
+</body>
+</html>
