@@ -2,15 +2,18 @@
 <html lang="de">
 <head>
     <meta charset="utf-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Umfrage - Philip Janßen</title>
     <link rel="icon" href="https://pjanssen.cc/Logo_PJ.png" />
-    <link rel="stylesheet" type="text/css" href="https://pjanssen.cc/portfolio.css?v=3">
+    <link rel="stylesheet" type="text/css" href="https://pjanssen.cc/portfolio.css?v=10">
     <style>
         header { padding: 2.5rem 1rem 1.5rem; }
         header a, footer a { color: var(--accent); font-weight: 600; text-decoration: none; }
         header a:hover, footer a:hover { text-decoration: underline; }
-        footer { padding-bottom: 2rem; }
+        footer { padding: 1.5rem 1rem 2rem; text-align: center; color: var(--ink-soft); font-size: 0.9rem; }
+        .u-rechtlich { margin-top: 0.6rem; font-size: 0.75rem; }
+        .u-rechtlich a { color: var(--ink-soft); font-weight: 500; }
         main { max-width: 46rem; margin: 0 auto; }
 
         .u-hinweis { color: var(--ink-soft); font-size: 0.9rem; margin-top: 1rem; }
@@ -70,12 +73,12 @@
 
     <main id="inhalt"></main>
 
-    <footer><a href="https://pjanssen.cc/">← Zur Startseite</a></footer>
+    <footer><a href="https://pjanssen.cc/">← Zur Startseite</a><p class="u-rechtlich"><a href="https://pjanssen.cc/impressum.html">Impressum</a> · <a href="https://pjanssen.cc/datenschutz.html#umfragen">Datenschutz</a></p></footer>
 
     <script>
     (() => {
       // Adresse deines Umfrage-Workers, z. B. "https://umfragen.DEIN-NAME.workers.dev"
-      const API = "https://umfragen.philipjanssen.workers.dev";
+      const API = "";
 
       const wurzel = document.getElementById("inhalt");
       const id = (new URLSearchParams(location.search).get("id") || "").trim();
